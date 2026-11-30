@@ -7,23 +7,17 @@
 
 **myopari: An Open-Source Edge AI Framework for Automated Quantitative Cardiac MRI Analysis.**
 
-## 👥 Authors
-
-Minh Nhat Trinh and Teresa M Correia
-
-Quantitative Bio-imaging Lab, Centro de Ciências do Mar do Algarve (CCMAR/CIMAR LA), Campus de Gambelas, Universidade do Algarve, 8005-139 Faro, Portugal
-
 ## 💓 Introduction
 
 myopari is a [napari](https://napari.org/) plugin for cardiac MRI segmentation and quantitative report generation. It brings ONNX-based AI inference to edge devices through an interactive interface that works with both 2D images and 3D volumes.
 
 ### ✨ Main features
 
-- 🧠 Built-in `TIRAMISU_ACDC` and `TIRAMISU_EMIDEC` segmentation models
+- 🧠 Built-in NATA-Net ONNX segmentation models for CINE and LGE (SAX, 2CH, 4CH, RAS, SAX infarct)
 - 🖥️ Local, edge-friendly ONNX inference
 - 🫀 Optional myocardium-only segmentation
 - 📊 Per-class volume measurements and myocardium mass estimates
-- 📄 Markdown report generation with optional patient information
+- 📄 PDF report generation with a banner with the lab logo, a middle-slice preview with legend and optional patient information
 - 🤖 Optional LLM-assisted report rewriting with `llama-cpp-python`
 
 ### 🎯 Model segmentation outputs
@@ -32,15 +26,34 @@ The output label groups for each model are defined as below:
 
 | Model | Segmentation output | Label value(s) |
 | --- | --- | --- |
-| `TIRAMISU_ACDC` | Right ventricle | `1` |
-| `TIRAMISU_ACDC` | Myocardium | `2` |
-| `TIRAMISU_ACDC` | Left ventricle | `3` |
-| `TIRAMISU_EMIDEC` | Cavity | `1` |
-| `TIRAMISU_EMIDEC` | Myocardium | `2`, `3`, `4` |
-| `TIRAMISU_EMIDEC` | Infarction | `3`, `4` |
-| `TIRAMISU_EMIDEC` | No-reflow | `4` |
+| `NATA_NET_CINE_SAX` | Left ventricle | `1` |
+| `NATA_NET_CINE_SAX` | Myocardium | `2` |
+| `NATA_NET_CINE_SAX` | Right ventricle | `3` |
+| `NATA_NET_CINE_2CH` | Left ventricle | `1` |
+| `NATA_NET_CINE_2CH` | Myocardium | `2` |
+| `NATA_NET_CINE_4CH` | Left ventricle | `1` |
+| `NATA_NET_CINE_4CH` | Myocardium | `2` |
+| `NATA_NET_CINE_4CH` | Right ventricle | `3` |
+| `NATA_NET_CINE_4CH` | Right atrium | `4` |
+| `NATA_NET_CINE_4CH` | Left atrium | `5` |
+| `NATA_NET_LGE_SAX` | Left ventricle | `1` |
+| `NATA_NET_LGE_SAX` | Myocardium | `2`, `3` |
+| `NATA_NET_LGE_SAX` | Scar | `3` |
+| `NATA_NET_LGE_SAX` | Right ventricle | `4` |
+| `NATA_NET_LGE_2CH` | Left ventricle | `1` |
+| `NATA_NET_LGE_2CH` | Myocardium | `2`, `3` |
+| `NATA_NET_LGE_2CH` | Scar | `3` |
+| `NATA_NET_LGE_4CH` | Left ventricle | `1` |
+| `NATA_NET_LGE_4CH` | Myocardium | `2`, `3` |
+| `NATA_NET_LGE_4CH` | Scar | `3` |
+| `NATA_NET_LGE_4CH` | Right ventricle | `4` |
+| `NATA_NET_LGE_RAS` | Right atrium | `1` |
+| `NATA_NET_LGE_SAX_INFARCT` | Cavity | `1` |
+| `NATA_NET_LGE_SAX_INFARCT` | Myocardium | `2`, `3`, `4` |
+| `NATA_NET_LGE_SAX_INFARCT` | Infarction | `3`, `4` |
+| `NATA_NET_LGE_SAX_INFARCT` | No reflow | `4` |
 
-Some EMIDEC groups intentionally overlap: infarction and no-reflow are included in the broader myocardium group for quantitative reporting.
+Some `NATA_NET_LGE_SAX_INFARCT` groups intentionally overlap: infarction and no-reflow are included in the broader myocardium group for quantitative reporting.
 
 ## 🚀 Usage
 
@@ -58,10 +71,11 @@ After segmentation:
 
 1. Optionally click **Choose patient info files** and select `.cfg`, `.txt`, or `.md` files.
 2. Optionally enable **Use LLM for report**.
-3. Click **Create report**.
-4. Click **Save report to .md** to export the result.
+3. Click **Create report (PDF)** and choose where to save the `.pdf` file.
 
-The report includes per-label volumes in mL and an estimated myocardium mass. If a logo is available in `Resources`, it is embedded in the report and copied beside the saved Markdown file.
+The PDF opens with a banner (a rounded colour-gradient bar with the lab logo and name, in the style of clinical CMR reports), the clinical information, the middle slice of the image next to its segmentation with a colour legend, then the results as a **Left ventricle (LV)** table (EDV, ESV, SV, EF and myocardial mass for a 4D series; volume and mass for a 3D volume; scar if the model has it), a **Right ventricle (RV)** table, other structures and the patient information. The AHA analysis closes the report (only for the NATA-Net CINE SAX model, with at least 4 slices): polar maps in the style of clinical CMR reports (the wall thickness for a 3D volume; for a 4D series wall thickening in %, wall motion in mm and the wall thickness at end-diastole and end-systole, each with its colour bar and the LV length), followed by the 17 segments drawn on the slices. The AHA model describes the left ventricle only, so there is no RV polar map. With **Use LLM for report** the LLM text replaces the results tables. **Use LLM for AHA interpretation** is a separate option, because it needs more time and memory (an edge device may prefer to leave it off): the LLM then writes an interpretation of the AHA plots. It reads the AHA figures (Gemma 4 accepts images; the first use downloads its ~1 GB vision file `mmproj-F16.gguf`) and the exact per-segment numbers, which are computed in code, not read off the figures. If the images cannot be encoded (e.g. not enough GPU memory) it interprets the numbers alone.
+
+**CINE and LGE of one patient.** Segment the short-axis CINE (`NATA_NET_CINE_SAX`) and the short-axis LGE (`NATA_NET_LGE_SAX` or `NATA_NET_LGE_SAX_INFARCT`) in the same session, then click **Create report**: when both segmentations exist as layers, the report combines them automatically. The CINE gives the volumes, ejection fraction, mass and the AHA analysis, the LGE adds a second preview and a **Late gadolinium enhancement** table (LV cavity and myocardium volume of that single phase, scar or infarction volume and fraction of the myocardium). The LGE is one cardiac phase, so its volumes are not used for the ejection fraction, and the LLM is told to take scar and infarction only from it. The report uses the most recent segmentation of each kind and the image and model that produced it, whatever is selected in the panel. Close the layer of one of them to report a single segmentation.
 
 ## ⌨️ Installation Guide (Command Line)
 
@@ -74,11 +88,11 @@ pip install "napari[all]==0.7.1"
 
 # Check your CUDA version. If nvidia-smi is unavailable, use the CPU command.
 # CPU:
-pip install llama-cpp-python==0.3.36 \
+pip install "llama-cpp-python==0.3.36" \
     --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
-# CUDA (replace cu124 with your CUDA wheel tag, for example cu118 or cu121):
-pip install llama-cpp-python==0.3.36 \
-    --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cu132
+# CUDA (replace cu130 with your CUDA wheel tag, for example cu118, cu121 or cu124):
+pip install "llama-cpp-python==0.3.36" \
+    --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cu130
 pip install myopari
 
 napari
@@ -107,9 +121,28 @@ The plugin is also listed on the [napari hub](https://napari-hub.org/plugins/myo
 
 ## 🛠️ Troubleshooting
 
-- **Segmentation runtime/provider issues:** Check whether `onnxruntime` or `onnxruntime-gpu` is installed. For GPU inference, ensure that the CUDA and driver versions match the installed ONNX Runtime build.
-- **LLM report generation fails:** Install `llama-cpp-python` in napari's environment and ensure internet access is available for the first model download. Disable **Use LLM for report** to continue with standard report generation.
+- **Segmentation runtime/provider issues:** Check whether `onnxruntime` or `onnxruntime-gpu` is installed (myopari depends on `onnxruntime-gpu`, which falls back to the CPU when CUDA is unavailable). For GPU inference, ensure that the CUDA/cuDNN libraries and driver versions match the installed ONNX Runtime build.
+- **LLM report generation fails:** Install `llama-cpp-python==0.3.36` in napari's environment and ensure internet access is available for the first model download. Disable **Use LLM for report** to continue with standard report generation.
 - **Plugin is missing after installation:** Restart napari and check `Plugins → Install/Uninstall Plugins` to confirm that myopari is installed and enabled.
+
+## 🧪 Development
+
+```bash
+git clone https://github.com/minhnhattrinh312/myopari.git
+cd myopari
+python -m venv .venv && source .venv/bin/activate
+python -m pip install -e .
+pre-commit install            # Black, isort, Flake8 and napari plugin checks
+python -m pytest tests        # unit tests for AHA plots, LLM prompts and PDF layout
+python plugin_test.py         # opens napari with the widget for manual checks
+```
+
+De-identified sample images for manual testing are in `data/` (ACDC, EMIDEC, and the CINE/LGE short-axis examples). Use only de-identified data, and do not commit generated reports unless they are intentional examples.
+
+## 👥 Authors
+
+- **Minh Nhat Trinh** — Quantitative Bio-imaging Lab, CCMAR/CIMAR-LA, Universidade do Algarve, Faro, Portugal
+- **Teresa M Correia** — Quantitative Bio-imaging Lab, CCMAR/CIMAR-LA, Universidade do Algarve, Faro, Portugal, and School of Biomedical Engineering and Imaging Sciences, King's College London, UK
 
 ## 📜 License
 
